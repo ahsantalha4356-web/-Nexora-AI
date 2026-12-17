@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and NEXORA AI preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown on dashboard and profile."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address from Google account."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional profile avatar URL."
+        },
+        "roleTitle": {
+          "type": "string",
+          "description": "User role or profession title."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short personal bio or mission statement."
+        },
+        "preferredTone": {
+          "type": "string",
+          "enum": ["FUTURISTIC", "PROFESSIONAL", "CREATIVE", "CONCISE"],
+          "description": "Default AI output tone preference."
+        },
+        "accentTheme": {
+          "type": "string",
+          "enum": ["NEON_BLUE", "CYBER_VIOLET", "AURORA"],
+          "description": "Selected dark UI accent theme."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "email", "preferredTone", "accentTheme", "createdAt", "updatedAt"]
+    },
+    "DailyTask": {
+      "title": "DailyTask",
+      "description": "A user daily task item in the NEXORA Daily Task Manager.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Task title."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional task notes."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["BUSINESS", "CONTENT", "AI_STUDIO", "PERSONAL"],
+          "description": "Task category."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["HIGH", "MEDIUM", "LOW"],
+          "description": "Task priority level."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the task is completed."
+        },
+        "dueLabel": {
+          "type": "string",
+          "description": "Optional human-readable due label such as Today or Tomorrow."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["userId", "title", "category", "priority", "completed", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single turn in the user's AI Chat Assistant conversation.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"],
+          "description": "Message author role."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message text content."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Conversation session identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was stored."
+        }
+      },
+      "required": ["userId", "role", "text", "sessionId", "createdAt"]
+    },
+    "AiGeneration": {
+      "title": "AiGeneration",
+      "description": "A saved AI Studio output (business idea, YouTube script, content post, brand concept, or business plan).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "toolType": {
+          "type": "string",
+          "enum": ["BUSINESS_IDEA", "YOUTUBE_SCRIPT", "CONTENT_WRITER", "BRAND_ASSISTANT", "BUSINESS_PLANNER"],
+          "description": "AI Studio tool that generated this output."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short title for the saved creation."
+        },
+        "promptSummary": {
+          "type": "string",
+          "description": "Summary of user inputs used to generate the output."
+        },
+        "outputContent": {
+          "type": "string",
+          "description": "Full formatted AI response."
+        },
+        "paletteHexes": {
+          "type": "array",
+          "description": "Optional hex color codes for branding concepts."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the user pinned this creation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["userId", "toolType", "title", "promptSummary", "outputContent", "pinned", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and NEXORA AI preferences."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/DailyTask" },
+      "description": "User daily task items."
+    },
+    "/users/{userId}/chat_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Persisted AI Chat Assistant messages."
+    },
+    "/users/{userId}/generations/{generationId}": {
+      "schema": { "$ref": "#/entities/AiGeneration" },
+      "description": "Saved AI Studio outputs in the user's vault."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "NEXORA AI",
+  "description": "Futuristic AI productivity suite featuring AI Chat Assistant, Business Idea Generator, YouTube Script Generator, Content Writer, Logo & Branding Assistant, Business Planner, and Daily Task Manager.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,165 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.email is string && data.email.size() <= 120 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('roleTitle' in data) || (data.roleTitle is string && data.roleTitle.size() <= 80)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 300)) &&
+             data.preferredTone in ['FUTURISTIC', 'PROFESSIONAL', 'CREATIVE', 'CONCISE'] &&
+             data.accentTheme in ['NEON_BLUE', 'CYBER_VIOLET', 'AURORA'];
+    }
+
+    function isValidDailyTask(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.category in ['BUSINESS', 'CONTENT', 'AI_STUDIO', 'PERSONAL'] &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.completed is bool &&
+             (!('dueLabel' in data) || (data.dueLabel is string && data.dueLabel.size() <= 40));
+    }
+
+    function isValidChatMessage(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.role in ['user', 'model'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 20000 &&
+             data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 64;
+    }
+
+    function isValidAiGeneration(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.toolType in ['BUSINESS_IDEA', 'YOUTUBE_SCRIPT', 'CONTENT_WRITER', 'BRAND_ASSISTANT', 'BUSINESS_PLANNER'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.promptSummary is string && data.promptSummary.size() >= 1 && data.promptSummary.size() <= 500 &&
+             data.outputContent is string && data.outputContent.size() >= 1 && data.outputContent.size() <= 30000 &&
+             (!('paletteHexes' in data) || (data.paletteHexes is list && data.paletteHexes.size() <= 6 && (data.paletteHexes.size() == 0 || data.paletteHexes[0] is string))) &&
+             data.pinned is bool;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profile & Settings
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'preferredTone', 'accentTheme', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'roleTitle', 'bio', 'preferredTone', 'accentTheme', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'roleTitle', 'bio', 'preferredTone', 'accentTheme', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Daily Task Manager
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'title', 'category', 'priority', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'notes', 'category', 'priority', 'completed', 'dueLabel', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidDailyTask(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         isValidDailyTask(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'category', 'priority', 'completed', 'dueLabel', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      // 3. AI Chat Assistant Messages
+      match /chat_messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'role', 'text', 'sessionId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'role', 'text', 'sessionId', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidChatMessage(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      // 4. Saved AI Studio Generations (Vault)
+      match /generations/{generationId} {
+        allow get: if isOwner(userId) && isValidId(generationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(generationId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'toolType', 'title', 'promptSummary', 'outputContent', 'pinned', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'toolType', 'title', 'promptSummary', 'outputContent', 'paletteHexes', 'pinned', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidAiGeneration(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(generationId) &&
+                         isValidAiGeneration(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().toolType == existing().toolType &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'pinned', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(generationId);
+      }
+    }
+  }
+}
